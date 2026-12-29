@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Алаг мэлхий өрье</title>
+<style>
+:root{--bg:#f6efe2;--card:#fffaf0;--ink:#3b2a1a;--mute:#7d6a55;--line:#d9c8a9;--accent:#b4461f;--ok:#2f7d4f}
+@media (prefers-color-scheme:dark){:root{--bg:#1e1812;--card:#2b231b;--ink:#f3e8d6;--mute:#b8a68d;--line:#4d3f2f;--accent:#e0764a;--ok:#6fc48f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:12px}
+h1{font-size:24px;text-align:center;margin:4px 0 10px}
+.tabs,.row{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{flex:1 1 40%}
+#clock{font-size:46px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;min-height:46px}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}
+svg{width:100%;max-height:66vh;display:block;touch-action:manipulation}
+.slot{fill:transparent;stroke:var(--accent);stroke-width:.06;stroke-dasharray:.14 .1;cursor:pointer}
+.bone{fill:#e8d3a8;stroke:#7a5a34;stroke-width:.06}
+.top .bone{fill:#d8643a;stroke:#6e2a12}
+.dent{fill:none;stroke:#7a5a34;stroke-width:.05}
+.new{animation:pop .25s ease-out;transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{transform:scale(1.6);opacity:0}}
+#msg{font-size:18px;min-height:52px}
+.big{font-size:22px;font-weight:700}
+.mute{color:var(--mute);font-size:15px}
+#die{width:74px;height:74px;flex:none}
+.pl input{width:100%;font:inherit;text-align:center;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed var(--mute)}
+.pl button{min-height:32px;padding:2px 10px;font-size:14px}
+.pl{flex:1 1 40%;min-width:0;text-align:center;border:2px solid var(--line);border-radius:12px;padding:6px}
+.pl.turn{border-color:var(--accent);border-width:4px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:4px;border-bottom:1px solid var(--line)}
+[hidden]{display:none!important}
+body.large{font-size:21px}
+body.large .mute,body.large table{font-size:18px}
+button{min-height:52px;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:4px solid var(--ok);outline-offset:2px}
+.card.board{padding:4px;background:#fffaf0}
+.board .mute{color:#7d6a55}
+.frame{fill:none;stroke:var(--ok);stroke-width:.11;pointer-events:none}
+.slot{fill:var(--accent);fill-opacity:.14;stroke-width:.08}
+.miss{fill:#e8b020;fill-opacity:.35;stroke:#c98a00;stroke-width:.1;pointer-events:none;animation:soft 1s ease-in-out 3}
+@keyframes soft{50%{fill-opacity:.08}}
+.lbl{font-size:.42px;font-weight:700;fill:#3b2a1a;stroke:#fffaf0;stroke-width:.14;paint-order:stroke;text-anchor:middle;pointer-events:none}
+body.calm .new,body.calm .miss{animation:none}
+#opts button[data-c]{flex:1 1 22%;padding:8px 4px}
+.chip{border:3px solid var(--ok);border-radius:12px;padding:6px 10px;margin-bottom:6px;font-size:1.2em;font-weight:800;text-align:center}
+.lab{display:block;padding:10px 0}
+.lab input{width:22px;height:22px;vertical-align:-4px;margin-right:6px}
+#shot img{width:100%;border-radius:8px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>🐢 Алаг мэлхий өрье</h1>
+<div class="row" style="margin-bottom:8px"><button data-l="108" style="flex:1">108 шагай</button><button data-l="92" style="flex:1">92 шагай</button></div>
+<div class="tabs">
+<button data-m="learn">Сурах</button>
+<button data-m="test">Санаж өрөх</button>
+<button data-m="play">Тоглох</button>
+<button data-m="time">⏱ Хугацаа</button>
+</div>
+<div class="row" id="opts" hidden>
+  <button data-c="1">🤖 Боттой</button><button data-c="2">2 хүн</button><button data-c="3">3 хүн</button><button data-c="4">4 хүн</button>
+  <button data-r="classic" style="flex:1">Уламжлалт</button><button data-r="easy" style="flex:1">Хүүхэд / Хялбар</button>
+  <div class="mute" id="rulenote" style="width:100%"></div>
+</div>
+<div class="card" id="msg" aria-live="polite">Товч ажиллахгүй бол энэ файлыг хөтчөөр (Chrome, Safari) нээнэ үү.</div>
+<div class="row" id="choices"></div>
+<div id="timer" hidden>
+  <div class="row"><button data-k="screen">Дэлгэц дээр</button><button data-k="real">Жинхэнэ шагайгаар</button></div>
+  <label id="guidebox" style="display:block;margin:10px 0"><input type="checkbox" id="guide"> Хүрээ харуулах (амархан)</label>
+  <div id="clock">0:00.0</div>
+  <button id="go" class="on" style="width:100%;font-size:22px">Эхлэх</button>
+  <div class="mute" id="times" style="margin-top:8px"></div>
+</div>
+<div id="game" hidden>
+  <div class="row" id="players" style="margin-bottom:8px"></div>
+  
+  <div class="row" style="align-items:center">
+    <svg id="die" viewBox="0 0 60 60" aria-label="Шоо"></svg>
+    <button id="roll" class="on" style="flex:1;font-size:20px">Шоо хаях</button>
+  </div>
+</div>
+<div class="row" id="helpers" hidden><button id="one" style="flex:1">Дараагийн шагайг өрөх</button><button id="all" style="flex:1">Бүгдийг хурдан өрөх</button></div>
+<div class="card board" id="boardbox"><svg id="board" viewBox="-3.5 -5.7 13 15.2" aria-label="Алаг мэлхий"></svg><div class="mute" id="count" style="text-align:center"></div></div>
+<div class="row"><button id="hint">Зааж өг</button><button id="again">Дахин эхлэх</button><button id="zoom">🔍 Ойртуулах</button><button id="png">🖼 Зураг татах</button></div>
+<div id="shot"></div>
+<details class="card"><summary>⚙️ Тохиргоо</summary>
+<label class="lab"><input type="checkbox" id="sound">Дууны эффект</label>
+<label class="lab"><input type="checkbox" id="calm">Хөдөлгөөнийг багасгах</label>
+<label class="lab"><input type="checkbox" id="large">Том үсэг</label>
+<label class="lab"><input type="checkbox" id="latin">Эрхтний англи / латин нэр харуулах</label>
+</details>
+<details class="card"><summary>Томчуудад: тоо ба дүрэм</summary>
+<table id="parts"></table>
+<p><b>Тоглох нь (уламжлалт):</b> ээлжлэн нэг шоо хаяж, буусан нүхний тоогоор шагай авна. Тэр эрхтэн дууссан бол авсан шагайгаасаа тэр тоогоор нөхөж тавина. Мэлхий дуусахад хамгийн олон шагайтай нь хожно.</p>
+<p class="mute">Айл, нутаг бүрд дүрэм арай өөр байдаг. 92 нь энгийн өрөг, 108 нь зургаар хийсэн өрөг. Шооны дүрмийг энэ апп хялбарчилсан. Гэрийнхээ ахмадаас асуугаарай.</p>
+</details>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+// Хэсэг бүр: нэр, бүлгүүд (бүлэг = [x,y] байрлалууд), шооны нүх, тайлбар
+const rng=n=>[...Array(n).keys()];
+const corners=[[0,0,-1,-1],[6,0,1,-1],[0,6,-1,1],[6,6,1,1]];
+const at=(c,i,j)=>[c[0]+c[2]*i+(c[2]<0?-1:0), c[1]+c[3]*j+(c[3]<0?-1:0)];
+let PARTS=[
+ {n:'Нуруу',die:6,tip:'6 эгнээ, эгнээ бүрд 6 шагай. Нийт 36.',g:rng(6).map(y=>rng(6).map(x=>[x,y]))},
+ {n:'Шилбэ',die:4,tip:'Нурууны дөрвөн буланд 4, 4 шагай.',g:corners.map(c=>[at(c,0,0),at(c,1,0),at(c,0,1),at(c,1,1)])},
+ {n:'Сарвуу',die:5,tip:'Шилбэ бүрийн гадна талд 5, 5 шагай.',g:corners.map(c=>[[2,0],[2,1],[2,2],[1,2],[0,2]].map(([i,j])=>{const [x,y]=at(c,i,j);return[x+(i===2?c[2]*.35:0),y+(j===2?c[3]*.35:0)]}))},
+ {n:'Хүзүү',die:6,tip:'Нурууны дээр 2 эгнээгээр 6 шагай.',g:[[[2,-3],[3,-3],[2,-2],[3,-2],[2,-1],[3,-1]]]},
+ {n:'Толгой',die:3,tip:'Хүзүүний дээр 3 шагай.',g:[[[2.5,-5.3],[2,-4.15],[3,-4.15]]]},
+ {n:'Нүд',die:2,tip:'Толгойн хоёр талд 2 нүд.',g:[[[.8,-5],[4.2,-5]]]},
+ {n:'Чих',die:2,tip:'Нүдний доор 2 чих.',g:[[[.6,-3.7],[4.4,-3.7]]]},
+ {n:'Сүүл',die:3,tip:'Нурууны доор 3 шагай.',g:[[[2.5,6],[2.5,7],[2.5,8]]]},
+ {n:'Бөөр',die:2,top:1,tip:'Нурууны ДЭЭР давхарлаж 2 бөөр.',g:[[[1,3],[4,3]]]},
+ {n:'Зүрх',die:1,top:1,tip:'Нурууны дээд хэсэгт 1 зүрх.',g:[[[2.5,1.5]]]},
+ {n:'Давсаг',die:1,top:1,tip:'Нурууны доод хэсэгт 1 давсаг.',g:[[[2.5,4.5]]]}
+];
+let slots=[],mode='learn',step=0,filled=new Set(),fresh=new Set(),scores,turn,busy,over;
+// ---------- 108 шагайн өрөг: зургийн байрлалаар (пиксел → нэгж) ----------
+const PARTS92=PARTS;
+const P=(x,y,a=0)=>[(x-500)/40-.5,(y-430)/40-.5,a];
+const quad=(cx,cy,a)=>{const t=a*Math.PI/180;return[[-1,-1],[1,-1],[-1,1],[1,1]].map(([i,j])=>P(cx+i*17*Math.cos(t)-j*23*Math.sin(t),cy+i*17*Math.sin(t)+j*23*Math.cos(t),a))};
+const LEGS=[[357,375,-40],[627,375,40],[357,752,40],[635,752,-40]];
+const one=(n,die,c,i,tip)=>({n,die,c,top:1,tip,g:[[P(LEGS[i][0],LEGS[i][1],LEGS[i][2])]]});
+const PARTS108=[
+ {n:'Нуруу',die:6,c:'#7a2a1c',tip:'6 эгнээ, эгнээ бүрд 6 шагай. Нийт 36.',g:[435,483,532,580,630,680].map(y=>[405,440,474,508,543,578].map(x=>P(x,y)))},
+ {n:'Шилбэ',die:4,c:'#f4bfd3',tip:'Нурууны дөрвөн буланд ташуу 4, 4 шагай.',g:LEGS.map(l=>quad(...l))},
+ {n:'Сарвуу',die:5,c:'#2f8a3e',tip:'Шилбэ бүрийг тойруулан 5, 5 шагай.',g:[
+  [P(390,290,10),P(353,292,-12),P(314,315,-45),P(284,347,-70),P(280,383,-100)],
+  [P(618,300,-10),P(657,298,15),P(692,322,45),P(706,359,75),P(706,398,100)],
+  [P(270,727,100),P(272,773,80),P(290,815,50),P(327,836,20),P(372,838,0)],
+  [P(722,727,-100),P(720,773,-80),P(702,815,-50),P(665,836,-20),P(620,838,0)]]},
+ {n:'Хүзүү',die:6,c:'#23265e',tip:'Нурууны дээр 2 эгнээгээр 6 шагай.',g:[[295,343,391].flatMap(y=>[P(480,y),P(514,y)])]},
+ {n:'Толгой',die:3,c:'#6fcbd6',tip:'Хүзүүний дээр дараалан 3 шагай.',g:[[P(495,163),P(496,207),P(496,250)]]},
+ {n:'Толгойн хажуу',die:2,c:'#cfd0ea',tip:'Толгойн хоёр талд 2 цайвар шагай.',g:[[P(454,178,100),P(541,176,65)]]},
+ {n:'Нүд',die:2,c:'#1f7a66',tip:'Толгой, хүзүүний заагт 2 нүд.',g:[[P(448,263,-35),P(543,261,35)]]},
+ {n:'Чих',die:2,c:'#9c2018',tip:'Дээд хоёр талд 2, 2 чих. Нийт 4.',g:[[P(416,138,-55),P(398,176,-70)],[P(576,131,50),P(599,169,70)]]},
+ {n:'Сүүл',die:3,c:'#26211f',tip:'Нурууны доор 3 шагай.',g:[[P(495,733),P(495,786),P(493,839)]]},
+ {n:'Мод',die:5,c:'#4aa8e0',tip:'Нурууны зүүн талд 5 шагай: 3 ба 2.',g:[[P(326,552,90),P(326,584,90),P(326,616,90),P(373,560,90),P(373,607,90)]]},
+ {n:'Төмөр',die:3,c:'#e6b87a',tip:'Нурууны баруун талд ташуу 3 шагай.',g:[[P(621,572,100),P(668,588,115),P(712,615,125)]]},
+ {n:'Бөөр',die:2,c:'#f2d21f',top:1,tip:'Нурууны ДЭЭР зэрэгцээ 2 бөөр.',g:[[P(466,611),P(503,611)]]},
+ {n:'Зүрх',die:1,c:'#e2231a',top:1,tip:'Нурууны дээд хэсэгт 1 зүрх.',g:[[P(522,497)]]},
+ {n:'Давсаг',die:1,c:'#254f94',top:1,tip:'Бөөрний доор 1 давсаг.',g:[[P(483,662)]]},
+ one('Гал',1,'#2f6fa8',0,'Зүүн дээд шилбэн ДЭЭР 1.'),
+ one('Шороо',1,'#a9d8ef',1,'Баруун дээд шилбэн ДЭЭР 1.'),
+ one('Уул',1,'#1d2a66',2,'Зүүн доод шилбэн ДЭЭР 1.'),
+ one('Огторгуй',1,'#9fc8ee',3,'Баруун доод шилбэн ДЭЭР 1.')
+];
+let TOTAL,FULL,is108;
+function setLayout(v){
+ is108=v==='108';PARTS=is108?PARTS108:PARTS92;slots=[];
+ PARTS.forEach((p,pi)=>p.g.forEach((g,gi)=>g.forEach(([x,y,a])=>slots.push({id:slots.length,p:pi,g:gi,x,y,a:a||0}))));
+ TOTAL=slots.length;FULL=is108?[-6.6,-8.6,13.2,20.1]:[-3.5,-5.7,13,15.2];
+}
+const LATIN={'Нуруу':'back · carapax','Шилбэ':'shin · crus','Сарвуу':'paw · pes','Хүзүү':'neck · collum','Толгой':'head · caput','Толгойн хажуу':'side of head','Нүд':'eyes · oculi','Чих':'ears · aures','Сүүл':'tail · cauda','Бөөр':'kidneys · renes','Зүрх':'heart · cor','Давсаг':'bladder · vesica','Мод':'wood · lignum','Төмөр':'iron · ferrum','Гал':'fire · ignis','Шороо':'earth · terra','Уул':'mountain · mons','Огторгуй':'sky · caelum'};
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const cfg=Object.assign({sound:false,calm:matchMedia('(prefers-reduced-motion: reduce)').matches,large:false,latin:false,zoom:false,count:2,rule:'classic',layout:'108'},store.get('cfg',{}));
+const nm=i=>PARTS[i].n+(cfg.latin?` <small>(${LATIN[PARTS[i].n]})</small>`:'');
+let ac;
+function beep(f=520,t=.08){if(!cfg.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+t)}catch(e){}}
+let miss=null,missed=[],got,paid,gen=0,auto=null;
+const table=()=>$('#parts').innerHTML=PARTS.map(p=>`<tr><td>${p.n}</td><td>${p.g.flat().length} шагай</td><td>шоо ${p.die}</td></tr>`).join('')+`<tr><td><b>Нийт</b></td><td><b>${TOTAL}</b></td><td></td></tr>`;
+
+const shape=(x,y)=>`<path class="bone" d="M${x+.2} ${y+.1}Q${x+.5} ${y+.22} ${x+.8} ${y+.1}Q${x+.96} ${y+.12} ${x+.9} ${y+.32}Q${x+.8} ${y+.5} ${x+.9} ${y+.68}Q${x+.96} ${y+.9} ${x+.76} ${y+.91}Q${x+.5} ${y+.8} ${x+.24} ${y+.91}Q${x+.04} ${y+.9} ${x+.1} ${y+.68}Q${x+.2} ${y+.5} ${x+.1} ${y+.32}Q${x+.04} ${y+.12} ${x+.2} ${y+.1}Z"/><path class="dent" d="M${x+.45} ${y+.32}q-.15 .18 0 .36M${x+.57} ${y+.32}q.15 .18 0 .36"/>`;
+const box=g=>{const x=Math.min(...g.map(q=>q.x)),y=Math.min(...g.map(q=>q.y));return[x,y,Math.max(...g.map(q=>q.x))+1-x,Math.max(...g.map(q=>q.y))+1-y]};
+const groupsOf=pi=>PARTS[pi].g.map((_,gi)=>slots.filter(q=>q.p===pi&&q.g===gi));
+// Бүлэг бүрийг хүрээлнэ. Нуруу 6 эгнээтэй тул нэг том хүрээ болгоно.
+const frames=(pi,cls)=>(pi===0?[partSlots(0)]:groupsOf(pi)).map(g=>{const[x,y,w,h]=box(g);return`<rect class="${cls}" x="${x-.08}" y="${y-.08}" width="${w+.16}" height="${h+.16}" rx=".3"/>`}).join('');
+function bone(q){
+ const c=PARTS[q.p].c;if(!c)return shape(q.x,q.y);
+ const x=q.x,y=q.y;
+ return`<g transform="translate(${x+.5} ${y+.5}) rotate(${q.a}) scale(.84 1.16) translate(${-x-.5} ${-y-.5})">${shape(x,y).replace('class="bone"',`class="bone" style="fill:${c};stroke:rgba(0,0,0,.55)"`).replace('class="dent"','class="dent" style="stroke:rgba(255,255,255,.45)"')}</g>`;
+}
+function draw(){
+ let h='';
+ const active=mode==='learn'&&step<PARTS.length;
+ for(const s of slots){
+  if(filled.has(s.id)) h+=`<g class="${PARTS[s.p].top?'top':''} ${fresh.has(s.id)?'new':''}">${bone(s)}</g>`;
+  else if((active&&s.p===step)||(mode==='time'&&$('#guide').checked)) h+=`<rect class="slot" x="${s.x+.04}" y="${s.y+.04}" width=".92" height=".92" rx=".22"/>`;
+ }
+ let view=FULL;
+ if(active){
+  h+=frames(step,'frame');
+  const p=partSlots(step),[x,y,w,ht]=box(p),done=p.filter(q=>filled.has(q.id)).length;
+  h+=`<text class="lbl" x="${x+w/2}" y="${Math.max(y-.22,FULL[1]+.35)}">${PARTS[step].n} ${done}/${p.length}</text>`;
+  if(cfg.zoom){const side=Math.max(w,ht,5)+1;view=[x+w/2-side/2,y+ht/2-side/2,side,side]}
+ }
+ if(miss!==null)h+=frames(miss,'miss');
+ $('#board').setAttribute('viewBox',view.join(' '));
+ $('#board').innerHTML=h; fresh.clear();
+ $('#zoom').hidden=mode!=='learn';$('#zoom').classList.toggle('on',cfg.zoom);
+ $('#count').textContent=(mode==='play'?'Мэлхий дээр үлдсэн: ':'Өрсөн шагай: ')+filled.size+' / '+TOTAL;
+}
+const say=t=>$('#msg').innerHTML=t;
+const partSlots=i=>slots.filter(s=>s.p===i);
+
+function learnMsg(){
+ if(step>=PARTS.length){say('<div class="big">🎉 Баяр хүргэе!</div>Алаг мэлхийгээ '+TOTAL+' шагайгаар өрж дууслаа. Одоо «Санаж өрөх»-ийг оролдоорой.');return}
+ const p=PARTS[step], all=partSlots(step).length, left=partSlots(step).filter(s=>!filled.has(s.id)).length;
+ say(`<div class="chip">${step+1}/${PARTS.length}. ${nm(step)}: ${all-left}/${all}</div>${p.tip}<div class="mute">Ногоон хүрээн доторх газарт дар. Үлдсэн: ${left}</div>`);
+}
+function place(slot){
+ filled.add(slot.id); fresh.add(slot.id); beep(520);
+ if(partSlots(step).every(s=>filled.has(s.id))){step++;beep(780,.18)}
+ draw();learnMsg();
+}
+const nextSlot=()=>slots.find(s=>s.p===step&&!filled.has(s.id));
+function stopAuto(){clearInterval(auto);auto=null}
+$('#one').onclick=()=>{stopAuto();const s=nextSlot();if(s)place(s)};
+$('#all').onclick=()=>{
+ if(auto){stopAuto();return}
+ if(cfg.calm){let s;while((s=nextSlot()))place(s);return}
+ auto=setInterval(()=>{const s=nextSlot();if(s)place(s);if(!nextSlot())stopAuto()},60);
+};
+// Ойролцоо дарахад ч хамгийн ойрын хоосон газарт шагай орно
+const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform($('#board').getScreenCTM().inverse());
+$('#board').addEventListener('pointerdown',e=>{
+ if(mode!=='learn'||step>=PARTS.length)return;
+ const q=point(e);let near=null,d=1.3;
+ for(const t of slots){if(t.p!==step||filled.has(t.id))continue;const v=Math.hypot(t.x+.5-q.x,t.y+.5-q.y);if(v<d){d=v;near=t}}
+ if(near)place(near);
+});
+
+function testAsk(note=''){
+ const box_=$('#choices'); box_.innerHTML=''; miss=null; draw();
+ if(step===PARTS.length){say('<div class="big">🏆 Чи өөрөө санаж өрлөө!</div>'+(missed.length?'Дахиад нэг давтах хэсэг: '+[...new Set(missed)].map(nm).join(', '):'Нэг ч алдсангүй. Гэрийнхэндээ зааж өгөөрэй.'));return}
+ say(`${note}<div class="big">Дараа нь юу өрөх вэ?</div>`);
+ const rest=PARTS.map((p,i)=>i).slice(step+1).sort(()=>Math.random()-.5).slice(0,2);
+ [step,...rest].sort(()=>Math.random()-.5).forEach(i=>btn(PARTS[i].n,()=>{
+  if(i===step){testCount();return}
+  missed.push(step);miss=step;beep(220,.15);draw();
+  say(`<div class="big">Ойрхон байна 🙂</div>${nm(i)} арай хожим орно. Шараар тэмдэглэсэн газарт юу орох вэ?`);
+ }));
+}
+function testCount(){
+ const p=PARTS[step], n=p.g.flat().length; $('#choices').innerHTML=''; miss=null; draw();
+ say(`<div class="big">Зөв! ${nm(step)} хэдэн шагай вэ?</div><span class="mute">Бүгдийг нь нийлүүлээд.</span>`);
+ const opts=new Set([n]); while(opts.size<3){const v=Math.max(1,n+[-4,-2,-1,1,2,4][Math.random()*6|0]);opts.add(v)}
+ [...opts].sort((a,b)=>a-b).forEach(v=>btn(v,()=>{
+  if(v!==n){
+   missed.push(step);miss=step;beep(220,.15);draw();
+   const k=p.g.length;
+   say(`<div class="big">${v<n?'Арай цөөн':'Арай олон'} байна 🙂</div>${nm(step)}: шараар тэмдэглэсэн хэсгийг тоол.${k>1?` ${k} бүлэг, бүлэг бүрд ${p.g[0].length}.`:''}`);return}
+  partSlots(step).forEach(s=>{filled.add(s.id);fresh.add(s.id)}); beep(780,.18); step++; testAsk(`<span style="color:var(--ok)">✓ ${p.n}: ${n} шагай.</span>`);
+ }));
+}
+function btn(t,f){const b=document.createElement('button');b.textContent=t;b.style.flex='1';b.onclick=f;$('#choices').append(b)}
+
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const face=n=>$('#die').innerHTML=`<rect x="3" y="3" width="54" height="54" rx="12" fill="#fff" stroke="#7a5a34" stroke-width="3"/>`+PIPS[n].map(i=>`<circle cx="${16+14*(i%3)}" cy="${16+14*(i/3|0)}" r="5" fill="#3b2a1a"/>`).join('');
+const DEF=['Хүү','Эгч','Эгч 2','Ах'];
+let mine=[...DEF];{const n=store.get('names4',null)||store.get('names',null);if(Array.isArray(n))n.slice(0,4).forEach((v,i)=>mine[i]=String(v))}
+let names=[];
+const isBot=i=>cfg.count===1&&i===1;
+const esc=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const who_=i=>esc(names[i].trim()||'Тоглогч '+(i+1));
+function players(){
+ $('#players').innerHTML=names.map((n,i)=>`<div class="pl ${i===turn&&!over?'turn':''}"><input value="${esc(n)}" data-n="${i}" maxlength="12" aria-label="Тоглогчийн нэр" ${isBot(i)?'readonly':''}><div class="big">${scores[i]}</div></div>`).join('');
+}
+$('#players').addEventListener('input',e=>{const i=e.target.dataset.n;if(i!==undefined&&!isBot(+i)){names[i]=mine[i]=e.target.value;store.set('names4',mine)}});
+
+// Шооны тоонд тохирох бүлгүүд (бүтэн бүлгээр нь авна)
+function groups(d){
+ const out=[];
+ PARTS.forEach((p,pi)=>{if(p.die===d)p.g.forEach((g,gi)=>{const s=slots.filter(q=>q.p===pi&&q.g===gi);if(filled.has(s[0].id))out.push({name:p.n,pi,s})})});
+ return out;
+}
+// Дээр нь бөөр, зүрх, давсаг байгаа нурууны эгнээг авахгүй
+const covered=o=>!PARTS[o.pi].top&&slots.some(t=>PARTS[t.p].top&&filled.has(t.id)&&o.s.some(b=>Math.abs(b.x-t.x)<.9&&Math.abs(b.y-t.y)<.9));
+const lock=()=>$('#roll').disabled=busy||over||isBot(turn);
+function roll(){
+ if(busy||over)return; busy=true; lock();
+ const g=gen; let k=0;
+ const step_=()=>{
+  if(g!==gen)return;
+  const d=1+(Math.random()*6|0); face(d); beep(300+d*40,.03);
+  if(!cfg.calm&&++k<9){setTimeout(step_,70);return}
+  busy=false; take(d); lock(); botTurn();
+ };step_();
+}
+function botTurn(){
+ if(mode!=='play'||over||!isBot(turn))return;
+ const g=gen; lock(); setTimeout(()=>{if(g===gen&&!busy)roll()},1500);
+}
+function breakdown(){
+ return names.map((n,i)=>{
+  const list=PARTS.map((p,pi)=>got[i][pi]?`${p.n} ${got[i][pi]}`:'').filter(Boolean).join(', ');
+  return`<p><b>${who_(i)}: ${scores[i]} шагай</b><br>${list||'Эрхтэн аваагүй'}${paid[i]?`<br><span class="mute">Нөхөж тавьсан: −${paid[i]}</span>`:''}</p>`}).join('');
+}
+function take(d){
+ const me=turn, who=who_(me), all=groups(d), free=all.filter(o=>!covered(o));
+ const organs=PARTS.map((p,i)=>p.die===d?p.n:'').filter(Boolean).join(', ');
+ let t;
+ if(free.length){
+  const o=free[0]; o.s.forEach(s=>filled.delete(s.id)); scores[me]+=o.s.length; got[me][o.pi]+=o.s.length; beep(700,.15);
+  t=`<div class="big">${d} буулаа!</div>${who}: <b>${nm(o.pi)}</b>, ${o.s.length} шагай авлаа.`;
+ } else if(all.length){
+  t=`<div class="big">${d} буулаа</div>Үлдсэн хэсэг дээр нь өөр шагай байна. Энэ удаа өнжинө.`;
+ } else if(cfg.rule==='easy'){
+  t=`<div class="big">${d} буулаа</div>${organs}: бүгд дууссан. Хялбар горимд юу ч буцааж өгөхгүй, дараагийн хүн хаяна.`;
+ } else {
+  // Дууссан эрхтнийг авсан шагайгаараа нөхнө: тухайн тооны нэг бүлгийг буцаана
+  const gone=[]; PARTS.forEach((p,pi)=>{if(p.die===d)gone.push(...groupsOf(pi))});
+  const g=gone.find(s=>s.length<=scores[me]);
+  if(g){g.forEach(s=>{filled.add(s.id);fresh.add(s.id)});scores[me]-=g.length;paid[me]+=g.length;beep(220,.2)}
+  t=`<div class="big">${d} буулаа</div>${organs}: дууссан. ${g?`${who} ${g.length} шагай буцааж өрлөө.`:`${who}: нөхөх шагай алга, өнжинө.`}`;
+ }
+ if(!filled.size){
+  over=true;
+  const max=Math.max(...scores), win=names.map((n,i)=>i).filter(i=>scores[i]===max);
+  t+=`<div class="big">🎉 ${win.length>1?win.map(who_).join(', ')+' тэнцлээ!':who_(win[0])+' хожлоо!'}</div>${breakdown()}`;
+ } else {turn=(turn+1)%names.length; t+=`<div class="mute">Одоо ${who_(turn)} хаяна.</div>`}
+ say(t);draw();players();
+}
+$('#roll').onclick=roll;
+
+let kind='screen',t0=0,tick=null,wait=null;
+const fmt=ms=>{const d=Math.floor(ms/100);return Math.floor(d/600)+':'+String(Math.floor(d/10)%60).padStart(2,'0')+'.'+d%10};
+const key=()=>'times-'+(is108?'108-':'')+kind+($('#guide').checked&&kind==='screen'?'-guide':'');
+const mem={};
+function load(){try{const a=JSON.parse(localStorage.getItem(key()));if(Array.isArray(a))return a.filter(Number.isFinite)}catch(e){}return mem[key()]||[]}
+function showTimes(){const a=load();$('#times').innerHTML=a.length?`🏆 Шилдэг: <b>${fmt(Math.min(...a))}</b><br>Сүүлийн оролдлогууд: ${a.slice(-5).map(fmt).join(' · ')}`:'Одоогоор амжилт алга.'}
+function stopClock(){clearInterval(tick);clearTimeout(wait);tick=wait=null}
+function ready(k){
+ stopClock();kind=k;filled=new Set();
+ document.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+ $('#guidebox').hidden=k!=='screen';$('#boardbox').hidden=k==='real';$('#hint').hidden=true;
+ $('#clock').textContent='0:00.0';$('#go').textContent='Эхлэх';$('#go').disabled=false;
+ say(k==='screen'?'<div class="big">Санаж байгаагаараа өр!</div>Шагай орох газар бүр дээр дар. '+TOTAL+' шагай орвол цаг өөрөө зогсоно.':'<div class="big">Шагайгаа бэлд</div>«Эхлэх» дарж, 3 тоолмогц өрнө. Дуусмагц «Дууслаа» дар.');
+ draw();showTimes();
+}
+function go(){
+ if(tick){if(kind==='real')finish();return}
+ if(wait)return;
+ if($('#go').textContent!=='Эхлэх'){ready(kind);return}
+ let n=3;$('#go').disabled=true;
+ const count=()=>{
+  if(n){$('#clock').textContent=n--;wait=setTimeout(count,800);return}
+  wait=null;t0=performance.now();tick=setInterval(()=>$('#clock').textContent=fmt(performance.now()-t0),100);
+  $('#clock').textContent='0:00.0';$('#go').textContent=kind==='real'?'Дууслаа':'Өрж байна…';$('#go').disabled=kind!=='real';
+ };count();
+}
+function finish(){
+ const ms=performance.now()-t0;stopClock();
+ const old=load(),best=!old.length||ms<Math.min(...old),a=[...old,ms].slice(-50);
+ mem[key()]=a;try{localStorage.setItem(key(),JSON.stringify(a))}catch(e){}
+ $('#clock').textContent=fmt(ms);$('#go').textContent='Дахин';$('#go').disabled=false;$('#boardbox').hidden=false;
+ if(kind==='real'){filled=new Set(slots.map(s=>s.id));draw()}
+ say((best?'<div class="big">🎉 Шинэ амжилт!</div>':'<div class="big">Сайн байна!</div>')+(kind==='real'?'Доорх зурагтай тулгаж шалгаарай.':TOTAL+' шагай бүгд байрандаа.'));showTimes();
+}
+// Хугацаатай горим: дарсан газарт хамгийн ойр хоосон байрлалд шагай орно
+$('#board').addEventListener('pointerdown',e=>{
+ if(mode!=='time'||kind!=='screen'||!tick)return;
+ const q=point(e);
+ const under=t=>slots.every(b=>PARTS[b.p].top||filled.has(b.id)||Math.abs(b.x-t.x)>=.9||Math.abs(b.y-t.y)>=.9);
+ let near=null,d=.75;
+ for(const t of slots){if(filled.has(t.id)||(PARTS[t.p].top&&!under(t)))continue;const v=Math.hypot(t.x+.5-q.x,t.y+.5-q.y);if(v<d){d=v;near=t}}
+ if(!near)return;
+ filled.add(near.id);fresh.add(near.id);beep(520,.04);draw();
+ if(filled.size===TOTAL)finish();
+});
+$('#go').onclick=go;
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>ready(b.dataset.k));
+$('#guide').onchange=()=>ready('screen');
+
+function start(m){
+ gen++;stopAuto();stopClock();busy=false;miss=null;
+ mode=m; step=0; missed=[]; filled=new Set(m==='play'?slots.map(s=>s.id):[]); $('#choices').innerHTML=''; $('#shot').innerHTML='';
+ document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+ document.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c===cfg.count));
+ document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===cfg.rule));
+ $('#game').hidden=$('#opts').hidden=m!=='play'; $('#helpers').hidden=m!=='learn'; $('#hint').hidden=m!=='test';
+ $('#timer').hidden=m!=='time';$('#boardbox').hidden=false;
+ if(m==='play'){
+  names=mine.slice(0,Math.max(cfg.count,2));if(cfg.count===1)names[1]='🤖 Бот';
+  scores=names.map(()=>0);paid=names.map(()=>0);got=names.map(()=>PARTS.map(()=>0));turn=0;over=false;
+  $('#rulenote').textContent=cfg.rule==='easy'?'Хялбар: эрхтэн дууссан бол зүгээр өнжинө, юу ч буцаахгүй.':'Уламжлалт: эрхтэн дууссан бол авсан шагайгаасаа нөхөж тавина.';
+  face(6);players();lock();say('<div class="big">Хэн олон шагай авах вэ?</div>'+who_(0)+' эхэлнэ. «Шоо хаях» дар.');
+ }
+ draw();
+ if(m==='time')ready(kind);
+ if(m==='learn')learnMsg();
+ if(m==='test')testAsk();
+}
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cfg.count=+b.dataset.c;store.set('cfg',cfg);start('play')});
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{cfg.rule=b.dataset.r;store.set('cfg',cfg);start('play')});
+
+// Тохиргоо
+function apply(){document.body.classList.toggle('calm',cfg.calm);document.body.classList.toggle('large',cfg.large)}
+for(const k of ['sound','calm','large','latin']){const c=$('#'+k);c.checked=cfg[k];c.onchange=()=>{cfg[k]=c.checked;store.set('cfg',cfg);apply();beep();if(mode==='learn'){draw();learnMsg()}}}
+apply();
+function layout(v){cfg.layout=v;store.set('cfg',cfg);setLayout(v);table();document.querySelectorAll('[data-l]').forEach(b=>b.classList.toggle('on',b.dataset.l===v))}
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{layout(b.dataset.l);start(mode)});
+layout(cfg.layout==='92'?'92':'108');
+$('#zoom').onclick=()=>{cfg.zoom=!cfg.zoom;store.set('cfg',cfg);draw()};
+
+// PNG зураг: өнгийг зурагт нь шууд суулгаж, canvas дээр буулгана
+let dl=null;
+if(window.claude?.use)window.claude.use('downloads').then(d=>dl=d).catch(()=>{});
+$('#png').onclick=()=>{
+ const svg=$('#board').cloneNode(true);
+ svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.setAttribute('viewBox',FULL.join(' '));
+ svg.setAttribute('width',1300);svg.setAttribute('height',Math.round(1300*FULL[3]/FULL[2]));
+ svg.querySelectorAll('.miss,.lbl,.frame').forEach(n=>n.remove());
+ svg.insertAdjacentHTML('afterbegin',`<style>.bone{fill:#e8d3a8;stroke:#7a5a34;stroke-width:.06}.top .bone{fill:#d8643a;stroke:#6e2a12}.dent{fill:none;stroke:#7a5a34;stroke-width:.05}.slot{fill:none;stroke:#b4461f;stroke-width:.06;stroke-dasharray:.14 .1}</style><rect x="${FULL[0]}" y="${FULL[1]}" width="${FULL[2]}" height="${FULL[3]}" fill="#fffaf0"/>`);
+ const img=new Image();
+ img.onload=()=>{
+  const c=document.createElement('canvas');c.width=1300;c.height=Math.round(1300*FULL[3]/FULL[2]);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const url=c.toDataURL('image/png');
+  $('#shot').innerHTML='<div class="mute">Татагдахгүй бол доорх зураг дээр удаан дарж хадгална уу.</div><img alt="Алаг мэлхийн өрөг">';
+  $('#shot img').src=url;
+  c.toBlob(async blob=>{
+   if(dl){try{await dl.save({filename:'alag-melkhii.png',data:blob})}catch(e){}return}
+   const a=document.createElement('a');a.href=url;a.download='alag-melkhii.png';document.body.append(a);a.click();a.remove();
+  });
+ };
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+};
+
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>start(b.dataset.m));
+$('#again').onclick=()=>start(mode);
+$('#hint').onclick=()=>{if(mode==='test'&&step<PARTS.length)say(`<div class="big">${PARTS[step].n}</div>${PARTS[step].tip}`)};
+start('learn');
+</script>
+</body>
+</html>
